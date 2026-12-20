@@ -14,8 +14,6 @@ from dotenv import load_dotenv
 
 import requests
 
-# PROJECT_DIRECTORY = os.path.abspath(os.getcwd())
-
 load_dotenv()
 
 OPENWEATHER_KEY =  os.environ.get("OPENWEATHER_KEY" , "")
@@ -64,7 +62,7 @@ def fetch_with_backoff(url, params=None, headers=None, max_retries=4, delay=2):
         else:
 
             if resp.status_code != 429 and resp.status_code < 500:
-                resp.raise_for_status()
+                resp.raise_for_status() # 401/403 just stop right here
                 return resp.json()
 
             reason = f"HTTP {resp.status_code}"
@@ -74,7 +72,7 @@ def fetch_with_backoff(url, params=None, headers=None, max_retries=4, delay=2):
             time.sleep(delay)
             delay *= 2
 
-    raise RuntimeError(f"gave up after {max_retries} retries: {url}")
+    raise RuntimeError(f"gave up after {max_retries} retries: {url}") from None
 
 
 def land(source, city, payload, run_id):
