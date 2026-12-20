@@ -1,0 +1,18 @@
+[project]
+name = "airlens-air-quality-platform"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+requires-python = ">=3.13"
+dependencies = [
+    "databricks-sdk>=0.178.0",
+    "dotenv>=0.9.9",
+    "requests>=2.34.2",
+]
+
+[project.scripts]
+airlens-air-quality-platform = "airlens_air_quality_platform:main"
+
+[build-system]
+requires = ["uv_build>=0.13.7,<0.14.0"]
+build-backend = "uv_build"
