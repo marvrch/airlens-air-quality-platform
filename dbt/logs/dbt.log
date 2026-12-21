@@ -1,0 +1,102 @@
+==================== 2026-12-21T13:14:24.425399Z | 01a298bd-2d1e-7b71-81d2-0c26be62e100 ====================
+13:14:57.664136 [debug]: dbt-state feature check failed: status 401 Unauthorized
+13:14:57.674941 [debug]: Requesting license from https://xu617.us1.dbt.com/api/private/accounts/70471823498574/feature-licenses/ with 2 key IDs: ["fusion-prod-2025-11-20", "fusion-prod-2026-09-23"]
+13:14:59.769509 [debug]: License successfully retrieved from remote
+13:14:59.773125 [debug]: License cached to file for account 70471823498574
+==================== 2026-12-21T13:16:51.173688Z | 01a298bf-6a59-70b0-a5db-20ba13532854 ====================
+13:16:51.174078 [info ]: Installing dbt project and profile setup
+13:16:51.461640 [info ]: Info Created .vscode/extensions.json with dbt extension recommendation
+13:16:51.463574 [info ]: Success Project created successfully!
+13:16:51.463645 [info ]: Info Project name: jaffle_shop
+13:16:51.463681 [info ]: Info Project directory: jaffle_shop
+13:16:51.464279 [info ]: Info Setting up your profile...
+13:16:51.466209 [info ]: Info Creating new profile...
+13:18:51.110636 [info ]: Success Profile written to /home/marvrch/.dbt/profiles.yml
+13:18:51.111277 [info ]: Validating profile inputs, adapters, and connection
+
+13:18:51.111764 [info ]: dbt 2.0.20
+13:18:51.114954 [info ]: Started loading project
+13:18:51.139030 [info ]: Loading ~/.dbt/profiles.yml
+13:18:51.154507 [info ]: Finished loading project [  0.04s]
+13:18:51.156212 [info ]: Started debugging
+13:18:51.156966 [info ]: Debugging profile: dev
+13:18:51.157046 [info ]: Debugging dbt version: 2.0.20
+13:18:51.157087 [info ]: Debugging platform: linux x86_64 (unix)
+13:18:51.157536 [info ]: Debugging adapter type: databricks (remote)
+13:18:51.160091 [info ]: Debugging dependencies:
+  git: OK
+13:18:51.163103 [info ]: Debugging connection:
+  "schema": "airlens",
+  "host": "dbc-0496d6d7-cd08.cloud.databricks.com",
+  "http_path": "/sql/1.0/warehouses/5c05a5f73ec36379"
+13:18:51.173627 [debug]: Databricks driver resolved: databricks 0.21.0.dev+dbt0.21.15
+13:19:16.444144 [debug]: borrow_tlocal_connection() took 25.273281356s
+13:19:16.457172 [debug]: create_debug_span(...).entered() took 691.199µs
+13:19:16.458992 [debug]: Query executed on node unknown:
+select 1 as id
+==================== 2026-12-21T13:19:24.840665Z | 01a298c1-c29e-7121-a22a-e01a4c9629f6 ====================
+13:19:24.840842 [info ]: Installing dbt project and profile setup
+13:19:24.842275 [info ]: Warning Directory 'jaffle_shop' already exists, using 'jaffle_shop_1' instead
+13:19:25.087708 [info ]: Info Created .vscode/extensions.json with dbt extension recommendation
+13:19:25.088439 [info ]: Success Project created successfully!
+13:19:25.088537 [info ]: Info Project name: jaffle_shop_1
+13:19:25.088600 [info ]: Info Project directory: jaffle_shop_1
+13:19:48.667785 [error]: [IoError (dbt1001)]: Failed to get profile selection: IO error: read interrupted
+13:19:49.357956 [info ]: 
+==================== Execution Summary =====================
+Finished 'init' with 1 error [24.5s]
+==================== 2026-12-21T13:19:51.453343Z | 01a298c2-2a90-7c93-8b20-d36aeaa60fb3 ====================
+13:19:51.453539 [info ]: Installing dbt project and profile setup
+13:19:51.698414 [info ]: Info Created .vscode/extensions.json with dbt extension recommendation
+13:19:51.699116 [info ]: Success Project created successfully!
+13:19:51.699198 [info ]: Info Project name: jaffle_shop
+13:19:51.699246 [info ]: Info Project directory: jaffle_shop
+13:20:08.087415 [error]: [IoError (dbt1001)]: Failed to get selection: IO error: read interrupted
+==================== 2026-12-21T13:20:32.470159Z | 01a298c2-caca-71f1-ab56-7b0a163923be ====================
+13:20:32.470362 [info ]: Installing dbt project and profile setup
+13:20:32.708517 [info ]: Info Created .vscode/extensions.json with dbt extension recommendation
+13:20:32.709135 [info ]: Success Project created successfully!
+13:20:32.709283 [info ]: Info Project name: jaffle_shop
+13:20:32.709350 [info ]: Info Project directory: jaffle_shop
+13:20:35.254922 [info ]: Info Setting up your profile...
+13:20:35.255115 [info ]: Loading ~/.dbt/profiles.yml
+13:20:35.255578 [info ]: Profile 'jaffle_shop' already exists. You can choose how to proceed.
+13:20:38.448022 [info ]: Info Editing existing profile...
+13:20:39.627198 [info ]: Editing existing profile - skipping cloud config fetch
+13:21:12.384446 [info ]: Info Backup created at /home/marvrch/.dbt/profiles.yml.bkp
+13:21:12.384688 [info ]: Success Profile written to /home/marvrch/.dbt/profiles.yml
+13:21:12.384760 [info ]: Validating profile inputs, adapters, and connection
+
+13:21:12.384812 [info ]: dbt 2.0.20
+13:21:12.385052 [info ]: Started loading project
+13:21:12.388018 [info ]: Loading ~/.dbt/profiles.yml
+13:21:12.390917 [info ]: Finished loading project [  0.01s]
+13:21:12.391046 [info ]: Started debugging
+13:21:12.391081 [info ]: Debugging profile: dev
+13:21:12.391131 [info ]: Debugging dbt version: 2.0.20
+13:21:12.391173 [info ]: Debugging platform: linux x86_64 (unix)
+13:21:12.391221 [info ]: Debugging adapter type: databricks (remote)
+13:21:12.393206 [info ]: Debugging dependencies:
+  git: OK
+13:21:12.393350 [info ]: Debugging connection:
+  "schema": "core",
+  "host": "dbc-0496d6d7-cd08.cloud.databricks.com",
+  "http_path": "/sql/1.0/warehouses/5c05a5f73ec36379"
+13:21:12.393859 [debug]: Databricks driver resolved: databricks 0.21.0.dev+dbt0.21.15
+13:21:31.025741 [debug]: borrow_tlocal_connection() took 18.631937878s
+13:21:31.028299 [debug]: create_debug_span(...).entered() took 35.888µs
+13:21:31.465939 [debug]: stmt.execute() (submit+wait_for_completion, returns reader) took 437.572902ms
+13:21:31.465984 [debug]: reader.schema() took 732ns
+13:21:31.468514 [debug]: do_execute(conn) (closure: stmt.execute + schema + batch loop) took 440.176165ms
+13:21:31.470970 [debug]: concat_batches + normalize_result_column_names took 2.415476ms
+13:21:31.471878 [debug]: record_current_span_status_from_attrs took 854.179µs
+13:21:31.471946 [debug]: Query executed on node unknown:
+select 1 as id
+13:21:31.472029 [debug]: drop(query_span_guard) (span exit/export) took 99.238µs
+13:21:31.474385 [debug]: adapter.execute() (full call, incl. adbc_execute_with_options) took 448.570498ms
+13:21:31.475001 [info ]: Debugging connection test: OK (19.1s)
+13:21:31.476109 [info ]: Debugged All checks passed!
+13:21:31.476191 [info ]: Finished debugging [ 19.09s]
+13:21:32.501948 [info ]: 
+==================== Execution Summary =====================
+Finished 'init' successfully for target 'dev' [1m]
