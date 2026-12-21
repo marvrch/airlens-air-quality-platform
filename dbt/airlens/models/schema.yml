@@ -1,0 +1,46 @@
+models:
+    - name: stg_air_quality
+      description: Typed view over source-specific air quality measurements.
+      columns:
+        - name: city
+          tests: [not_null]
+        - name: source
+          tests: 
+            - not_null
+            - accepted_values:
+                arguments:
+                  values: ['openweather', 'waqi']
+        - name: aqi_scale
+          tests:
+            - not_null
+            - accepted_values:
+                arguments:
+                  values: ['openweather-1-5', 'us-epa-0-500']
+    
+
+    - name: mart_city_air_quality
+      description: Hourly city air quality mart with AQI scales kept explicit.
+      columns:
+        - name: city_source_measurement_hour
+          tests: [not_null, unique]
+          
+        - name: aqi_scale
+          tests:
+            - not_null
+            - accepted_values:
+                arguments:
+                    values: ['openweather-1-5', 'us-epa-0-500']
+
+    
+    - name: mart_city_daily
+      description: Daily city mart, grouped within each source and AQI scale.
+      columns:
+        - name: city_source_date
+          tests: [not_null, unique]
+        
+        
+    - name: mart_station_coverage
+      description: One coverage summary per queried city.
+      columns:
+        - name: city
+          tests: [not_null, unique]

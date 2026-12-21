@@ -1,18 +1,14 @@
 name: airlens
-
+version: 1.0.0
 profile: airlens
 
-seed-paths: ["seeds"]
 model-paths: ["models"]
+seed-paths: ["seeds"]
 macro-paths: ["macros"]
+test-paths: ["tests"]
 clean-targets:
   - "target"
   - "dbt_packages"
-
-seeds:
-  # Builds seeds into '<your_schema_name>_raw'
-  airlens:
-    +catalog: airlens
 
 models:
   airlens:
@@ -23,3 +19,7 @@ models:
       +materialized: view
     marts:
       +materialized: table
+
+seeds:
+  airlens:
+    +catalog: airlens

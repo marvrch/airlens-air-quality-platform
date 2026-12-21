@@ -1,0 +1,10 @@
+version: 2
+
+sources:
+    - name: airlens_core
+      catalog: airlens
+      schema: core
+      tables:
+        - name: silver_aq_readings
+        - name: silver_weather
+        - name: silver_stations
