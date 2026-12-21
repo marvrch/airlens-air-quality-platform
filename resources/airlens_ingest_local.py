@@ -119,7 +119,7 @@ def fetch_openweather(run_id):
             source="openweather",
             city=city,
             payload={
-                "polution" : pollution,
+                "pollution" : pollution,
                  "weather" : weather},
             run_id=run_id
         )
