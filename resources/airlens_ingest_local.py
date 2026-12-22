@@ -8,6 +8,7 @@ import sys
 import time
 import time
 import uuid
+import logging
 from datetime import datetime, timezone
 from pathlib import Path
 from dotenv import load_dotenv

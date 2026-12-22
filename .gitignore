@@ -12,3 +12,4 @@ wheels/
 
 *.env
 resources/landing/*/*/*.json
+serving/snapshots/*
