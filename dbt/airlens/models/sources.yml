@@ -1,10 +1,34 @@
+# dbt/airlens/models/sources.yml
 version: 2
 
 sources:
-    - name: airlens_core
-      catalog: airlens
-      schema: core
-      tables:
-        - name: silver_aq_readings
-        - name: silver_weather
-        - name: silver_stations
+  - name: airlens_core
+    description: >-
+      Silver-layer tables in airlens.core, created by Databricks notebooks
+      from API responses ingested into Bronze through Auto Loader.
+      Provides air quality readings, weather observations, and station metadata
+      for the dbt staging models.
+    catalog: airlens
+    schema: core
+    tables:
+      - name: silver_aq_readings
+        description: >-
+          Air quality snapshots from OpenWeather and successful WAQI responses.
+          Retains each provider's AQI scale and measurement timestamp.
+          Pollutant concentration fields are populated from OpenWeather
+          and remain null for WAQI, whose pollutant sub-indices are not
+          treated as concentrations.
+
+      - name: silver_weather
+        description: >-
+          OpenWeather observation snapshots containing measurement timestamps,
+          temperature in Celsius, relative humidity in percent, wind speed
+          in meters per second, and weather condition labels.
+
+      - name: silver_stations
+        description: >-
+          Station metadata extracted from OpenAQ location search responses,
+          with one row per returned location in each snapshot.
+          Each query requests up to five locations within 25 kilometers
+          of the query city's coordinates. The same station may appear
+          across multiple snapshots.

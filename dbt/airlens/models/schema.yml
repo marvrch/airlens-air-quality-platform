@@ -1,46 +1,88 @@
+# dbt/airlens/models/schema.yml
+version: 2
+
 models:
-    - name: stg_air_quality
-      description: Typed view over source-specific air quality measurements.
-      columns:
-        - name: city
-          tests: [not_null]
-        - name: source
-          tests: 
-            - not_null
-            - accepted_values:
-                arguments:
-                  values: ['openweather', 'waqi']
-        - name: aqi_scale
-          tests:
-            - not_null
-            - accepted_values:
-                arguments:
-                  values: ['openweather-1-5', 'us-epa-0-500']
-    
+  - name: stg_air_quality
+    description: >-
+      Typed staging view of OpenWeather and WAQI air quality readings.
+      Preserves measurement timestamps, pollutant concentrations, station names,
+      and source-specific AQI scales.
+    columns:
+      - name: city
+        description: City used in the API request that collected the reading.
+        tests: [not_null]
 
-    - name: mart_city_air_quality
-      description: Hourly city air quality mart with AQI scales kept explicit.
-      columns:
-        - name: city_source_measurement_hour
-          tests: [not_null, unique]
-          
-        - name: aqi_scale
-          tests:
-            - not_null
-            - accepted_values:
-                arguments:
-                    values: ['openweather-1-5', 'us-epa-0-500']
+      - name: source
+        description: API provider of the air quality reading.
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['openweather', 'waqi']
 
-    
-    - name: mart_city_daily
-      description: Daily city mart, grouped within each source and AQI scale.
-      columns:
-        - name: city_source_date
-          tests: [not_null, unique]
-        
-        
-    - name: mart_station_coverage
-      description: One coverage summary per queried city.
-      columns:
-        - name: city
-          tests: [not_null, unique]
+      - name: aqi_scale
+        description: >-
+          Scale used to interpret the AQI value: OpenWeather's 1–5 scale
+          or WAQI's US EPA 0–500 scale.
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['openweather-1-5', 'us-epa-0-500']
+
+  - name: stg_stations
+    description: >-
+      Typed staging view of OpenAQ station metadata. Includes the query city,
+      station identifiers and names, country codes, time zones, provider names,
+      monitor flags, and geographic coordinates.
+
+  - name: stg_weather
+    description: >-
+      Typed staging view of OpenWeather observations. Includes measurement
+      timestamps, temperature in Celsius, relative humidity, wind speed,
+      and weather conditions for each queried city.
+
+  - name: mart_city_air_quality
+    description: >-
+      Hourly air quality summaries grouped by city, source, AQI scale,
+      and measurement hour. Calculates mean AQI and PM2.5 concentration,
+      joins weather observations for the same city and hour, and assigns
+      descriptive PM2.5 concentration categories.
+    columns:
+      - name: city_source_measurement_hour
+        description: >-
+          Composite identifier formed from the query city, API source,
+          and measurement timestamp truncated to the hour.
+        tests: [not_null, unique]
+
+      - name: aqi_scale
+        description: AQI scale retained from the source readings being aggregated.
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['openweather-1-5', 'us-epa-0-500']
+
+  - name: mart_city_daily
+    description: >-
+      Incremental daily summary of the hourly air quality mart, grouped by
+      city, source, AQI scale, and measurement date. Stores averages of hourly
+      AQI, PM2.5 concentration, and temperature, together with the number
+      of available hourly records.
+    columns:
+      - name: city_source_date
+        description: >-
+          Composite identifier formed from the query city, API source,
+          and measurement date.
+        tests: [not_null, unique]
+
+  - name: mart_station_coverage
+    description: >-
+      One summary per query city represented in the OpenAQ station data.
+      Counts distinct stations, providers, stations flagged as monitors,
+      and stations with geographic coordinates. Counts reflect locations
+      returned by the configured API searches.
+    columns:
+      - name: city
+        description: City used as the center of the OpenAQ location search.
+        tests: [not_null, unique]
