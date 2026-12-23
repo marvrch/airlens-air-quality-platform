@@ -26,6 +26,7 @@ POLLUTANTS = {
 LATEST_SNAPSHOT_PATH = get_latest_snapshot_path()
 
 
+@st.cache_data
 def load_data(latest_snapshot_path) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
     air = read_data(latest_snapshot_path, file_name="mart_city_air_quality.parquet")
     air.sort_values(by=["measured_at_utc"])
