@@ -1,5 +1,6 @@
 from pathlib import Path
 
+import altair as alt
 import duckdb
 import pandas as pd
 import pydeck as pdk
@@ -40,6 +41,8 @@ def load_data(latest_snapshot_path) -> tuple[pd.DataFrame, pd.DataFrame, pd.Data
 
 def aqi_color(value: float, scale: str) -> list[int]:
     """Return a map color without comparing values across AQI scales."""
+    if pd.isna(value):
+        return [110, 110, 110, 180]
     if scale == "openweather-1-5":
         palette = {
             1: [42, 157, 143, 190],
@@ -62,122 +65,378 @@ def aqi_color(value: float, scale: str) -> list[int]:
     return [128, 0, 38, 210]
 
 
-st.set_page_config(page_title="Airlens", page_icon="🌍", layout="wide")
-st.title("Airlens Global Air Quality")
-st.caption(
-    "AQI values are never averaged or compared across scales. OpenWeather uses 1 to 5, "
-    "while WAQI reports the US EPA 0 to 500 scale."
+st.set_page_config(page_title="AirLens | Global air quality", page_icon="🌍", layout="wide")
+
+# Keep styling small; native Streamlit containers handle the rest of the layout.
+# Theme variables keep the panels readable in both light and dark mode.
+st.markdown(
+    """
+    <style>
+        .block-container {
+            max-width: 1440px;
+            /* Leave room for Streamlit's fixed toolbar above the page. */
+            padding-top: 5rem;
+            padding-bottom: 2rem;
+        }
+        h1 { letter-spacing: -0.045em; }
+        h2, h3 { letter-spacing: -0.025em; }
+        .airlens-hero {
+            box-sizing: border-box;
+            width: 100%;
+            height: auto;
+            padding: 1.6rem 1.8rem;
+            margin-bottom: 0.6rem;
+            border: 1px solid rgba(42, 157, 143, 0.25);
+            border-radius: 20px;
+            background: linear-gradient(120deg, rgba(42, 157, 143, 0.12), transparent);
+        }
+        .airlens-hero h1 {
+            font-size: clamp(1.9rem, 3.5vw, 2.75rem);
+            line-height: 1.25;
+            margin: 0.7rem 0;
+            padding: 0;
+            overflow-wrap: break-word;
+        }
+        .airlens-hero p {
+            margin: 0;
+            line-height: 1.65;
+            opacity: 0.8;
+            overflow-wrap: break-word;
+        }
+        .airlens-eyebrow {
+            color: #2a9d8f;
+            font-size: 0.75rem;
+            font-weight: 700;
+            letter-spacing: 0.14em;
+            line-height: 1.6;
+        }
+        @media (max-width: 640px) {
+            .block-container {
+                padding-top: 4.5rem;
+                padding-left: 1rem;
+                padding-right: 1rem;
+            }
+            .airlens-hero {
+                padding: 1.2rem;
+            }
+        }
+        .map-legend {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.5rem 1.1rem;
+            margin: 0.3rem 0 0.6rem;
+            font-size: 0.8rem;
+            color: var(--text-color);
+        }
+        .legend-dot {
+            display: inline-block;
+            width: 9px;
+            height: 9px;
+            margin-right: 0.4rem;
+            border-radius: 50%;
+        }
+    </style>
+    """,
+    unsafe_allow_html=True,
+)
+
+# One HTML block keeps the header height in sync when its text wraps.
+st.markdown(
+    """
+    <section class="airlens-hero" aria-labelledby="airlens-title">
+        <div class="airlens-eyebrow">AIRLENS · AIR QUALITY EXPLORER</div>
+        <h1 id="airlens-title">A clearer view of the air.</h1>
+        <p>Explore city air quality, pollutant trends, and monitoring coverage.
+        AQI comparisons always stay within the selected source scale.</p>
+    </section>
+    """,
+    unsafe_allow_html=True,
 )
 
 if not LATEST_SNAPSHOT_PATH:
     st.error("The serving parquet files are missing. Run `python serving/export_gold.py` first.")
     st.stop()
 
-
 air, daily, stations = load_data(LATEST_SNAPSHOT_PATH)
 
-
-map_scale = st.selectbox(
-    "Map AQI scale",
-    options=list(SCALE_LABELS),
-    format_func=lambda scale: SCALE_LABELS[scale],
+st.caption(
+    f"Export snapshot: {LATEST_SNAPSHOT_PATH.name}  ·  "
+    f"{air['city'].nunique()} cities  ·  {len(stations):,} station registry rows"
 )
 
-map_data = (
-    air.loc[air["aqi_scale"] == map_scale]
-    .sort_values("measured_at_utc")
-    .groupby("city", as_index=False)
-    .tail(1)
-    .copy()
-)
 
-map_data["color"] = map_data.apply(
-    lambda row: aqi_color(float(row["aqi_value"]), row["aqi_scale"]), axis=1
-)
+# Global map: retain the existing latest-reading-per-city selection.
+with st.container(border=True):
+    map_heading, map_filter = st.columns([2, 1])
+    with map_heading:
+        st.subheader("Global overview")
+        st.caption("Latest available reading per city. Hover over a marker for details.")
+    with map_filter:
+        map_scale = st.selectbox(
+            "Map AQI scale",
+            options=list(SCALE_LABELS),
+            format_func=lambda scale: SCALE_LABELS[scale],
+        )
 
-map_data["radius"] = 70000
-
-layer = pdk.Layer(
-    "ScatterplotLayer",
-    data=map_data,
-    get_position="[lon, lat]",
-    get_fill_color="color",
-    get_radius="radius",
-    radius_min_pixels=7,
-    radius_max_pixels=45,
-    stroked=True,
-    get_line_color=[255, 255, 255],
-    line_width_min_pixels=1,
-    opacity=0.85,
-    pickable=True,
-)
-
-view = pdk.ViewState(latitude=20, longitude=20, zoom=1.1)
-st.pydeck_chart(
-    pdk.Deck(
-        layers=[layer],
-        initial_view_state=view,
-        # Carto basemap: free and token-free, unlike the Mapbox default which
-        # renders an empty canvas unless you supply an API token.
-        map_provider="carto",
-        map_style="light",
-        tooltip=True,
-        description={
-            "html": "<b>{city}</b><br/>AQI: {aqi_value}<br/>Scale: {aqi_scale}",
-            "style": {"backgroundColor": "#111827", "color": "white"},
-        },
-    ),
-    height=420,
-    width="stretch",
-)
-st.caption(f"Map scale: {SCALE_LABELS[map_scale]}. Values from another scale are hidden.")
-
-left, right = st.columns(2)
-with left:
-    st.subheader("Per-city pollutant trend")
-    selected_city = st.selectbox("City", sorted(air["city"].unique()))
-    pollutant_label = st.selectbox("Pollutant", list(POLLUTANTS))
-    pollutant_column = POLLUTANTS[pollutant_label]
-    trend = air.loc[
-        (air["city"] == selected_city) & air[pollutant_column].notna(),
-        ["measured_at_utc", pollutant_column],
-    ]
-    if trend.empty:
-        st.info("No concentration measurement is available for this city and pollutant.")
-    else:
-        st.line_chart(trend, x="measured_at_utc", y=pollutant_column)
-    st.caption("Pollutant charts use OpenWeather concentrations in ug/m3, not WAQI sub-indexes.")
-
-with right:
-    st.subheader("City comparison")
-    comparison_scale = st.selectbox(
-        "Comparison AQI scale",
-        options=list(SCALE_LABELS),
-        format_func=lambda scale: SCALE_LABELS[scale],
-    )
-    comparison = (
-        air.loc[air["aqi_scale"] == comparison_scale]
+    map_data = (
+        air.loc[air["aqi_scale"] == map_scale]
         .sort_values("measured_at_utc")
         .groupby("city", as_index=False)
         .tail(1)
-        .sort_values("aqi_value", ascending=False)
+        .dropna(subset=["lat", "lon"])
+        .copy()
     )
-    st.bar_chart(comparison, x="city", y="aqi_value")
-    st.caption(f"Comparison scale: {SCALE_LABELS[comparison_scale]}.")
 
-st.subheader("PM2.5 alerts")
-threshold = st.slider("Alert threshold (ug/m3)", min_value=0, max_value=250, value=35)
-alerts = (
-    air.loc[air["pm25_ugm3"].notna() & (air["pm25_ugm3"] > threshold)]
-    .sort_values("pm25_ugm3", ascending=False)
-    [["city", "pm25_ugm3", "pm25_category", "measured_at_utc"]]
-)
-if alerts.empty:
-    st.success(f"No cities exceed {threshold} ug/m3 in this snapshot.")
-else:
-    st.dataframe(alerts, width="stretch", hide_index=True)
+    if map_data.empty:
+        st.info("No geocoded readings are available for this AQI scale.")
+    else:
+        map_data["color"] = map_data.apply(
+            lambda row: aqi_color(float(row["aqi_value"]), row["aqi_scale"]), axis=1
+        )
+        map_data["radius"] = 70000
+        map_data["aqi_display"] = map_data["aqi_value"].map(
+            lambda value: "Not available" if pd.isna(value) else f"{value:.1f}"
+        )
+        map_data["measured_at_label"] = map_data["measured_at_utc"].astype(str)
+        map_data["scale_label"] = map_data["aqi_scale"].map(SCALE_LABELS)
+
+        layer = pdk.Layer(
+            "ScatterplotLayer",
+            data=map_data,
+            get_position="[lon, lat]",
+            get_fill_color="color",
+            get_radius="radius",
+            radius_min_pixels=7,
+            radius_max_pixels=45,
+            stroked=True,
+            get_line_color=[255, 255, 255],
+            line_width_min_pixels=1,
+            opacity=0.85,
+            pickable=True,
+            auto_highlight=True,
+        )
+
+        # The tooltip dictionary belongs to Deck.tooltip, not Deck.description.
+        tooltip = {
+            "html": (
+                "<b>{city}, {country}</b><br/>"
+                "AQI: <b>{aqi_display}</b><br/>"
+                "{scale_label}<br/>"
+                "Measured at: {measured_at_label} UTC"
+            ),
+            "style": {
+                "backgroundColor": "#142d32",
+                "color": "white",
+                "padding": "12px 16px",
+                "borderRadius": "10px",
+                "fontSize": "13px",
+            },
+        }
+
+        st.pydeck_chart(
+            pdk.Deck(
+                layers=[layer],
+                initial_view_state=pdk.ViewState(latitude=20, longitude=20, zoom=1.1),
+                map_provider="carto",
+                map_style="light",
+                # pydeck accepts a dictionary here; its type annotation still says bool.
+                tooltip=tooltip,  # pyright: ignore[reportArgumentType]
+            ),
+            height=420,
+            width="stretch",
+        )
+
+    if map_scale == "openweather-1-5":
+        legend_items = [
+            ("1", "#2a9d8f"), ("2", "#e9c46a"), ("3", "#f4a261"),
+            ("4", "#e76f51"), ("5", "#9d4edd"),
+        ]
+    else:
+        legend_items = [
+            ("0–50", "#2a9d8f"), ("51–100", "#e9c46a"), ("101–150", "#f4a261"),
+            ("151–200", "#e76f51"), ("201–300", "#9d4edd"), ("Above 300", "#800026"),
+        ]
+
+    legend_html = "".join(
+        f'<span><span class="legend-dot" style="background:{color}"></span>{label}</span>'
+        for label, color in legend_items
+    )
+    st.markdown(f'<div class="map-legend">{legend_html}</div>', unsafe_allow_html=True)
+    st.caption(f"{SCALE_LABELS[map_scale]}. Gray indicates a missing AQI value.")
+
+
+left, right = st.columns(2, gap="small")
+
+with left:
+    with st.container(border=True):
+        st.subheader("Pollutant trend")
+        city_filter, pollutant_filter = st.columns(2)
+        with city_filter:
+            selected_city = st.selectbox("City", sorted(air["city"].unique()))
+        with pollutant_filter:
+            pollutant_label = st.selectbox("Pollutant", list(POLLUTANTS))
+
+        pollutant_column = POLLUTANTS[pollutant_label]
+        trend = air.loc[
+            (air["city"] == selected_city) & air[pollutant_column].notna(),
+            ["measured_at_utc", pollutant_column],
+        ].sort_values("measured_at_utc")
+
+        if trend.empty:
+            st.info("No concentration measurement is available for this city and pollutant.")
+        else:
+            st.line_chart(
+                trend, x="measured_at_utc", y=pollutant_column,
+                color="#2a9d8f", height=360,
+            )
+        st.caption("OpenWeather concentrations in µg/m³. Measurement times are in UTC.")
+
+with right:
+    with st.container(border=True):
+        st.subheader("City comparison")
+        comparison_scale = st.selectbox(
+            "Comparison AQI scale",
+            options=list(SCALE_LABELS),
+            format_func=lambda scale: SCALE_LABELS[scale],
+        )
+        comparison = (
+            air.loc[air["aqi_scale"] == comparison_scale]
+            .sort_values("measured_at_utc")
+            .groupby("city", as_index=False)
+            .tail(1)
+            .sort_values("aqi_value", ascending=False)
+        )
+
+        # Horizontal bars keep city names readable without rotating the labels.
+        comparison_chart = (
+            alt.Chart(comparison)
+            .mark_bar(color="#2a9d8f", cornerRadius=3)
+            .encode(
+                x=alt.X("aqi_value:Q", title="AQI"),
+                y=alt.Y("city:N", sort="-x", title=None),
+                tooltip=[
+                    alt.Tooltip("city:N", title="City"),
+                    alt.Tooltip("aqi_value:Q", title="AQI", format=".1f"),
+                    alt.Tooltip("measured_at_utc:T", title="Measured at (UTC)"),
+                ],
+            )
+            .properties(height=360)
+            .configure_view(strokeWidth=0)
+        )
+        st.altair_chart(comparison_chart, width="stretch")
+        st.caption(f"Latest available readings · {SCALE_LABELS[comparison_scale]}.")
+
+
+# Two additional views, using the DataFrames already loaded above.
+history_column, coverage_column = st.columns([1.5, 1], gap="small")
+
+with history_column:
+    with st.container(border=True):
+        st.subheader("Daily PM2.5 patterns")
+        st.caption("Compare cities across dates. Darker cells indicate higher concentrations.")
+
+        # Use the daily mart as-is; WAQI does not provide PM2.5 mass concentrations here.
+        daily_pm25 = daily.loc[
+            (daily["source"] == "openweather") & daily["average_pm25_ugm3"].notna()
+        ].copy()
+
+        if daily_pm25.empty:
+            st.info("No daily PM2.5 concentrations are available yet.")
+        else:
+            # Ordinal dates give each day one equally wide column in the heatmap.
+            daily_pm25["date_label"] = pd.to_datetime(
+                daily_pm25["measurement_date"]
+            ).dt.strftime("%Y-%m-%d")
+
+            heatmap = (
+                alt.Chart(daily_pm25)
+                .mark_rect(cornerRadius=2)
+                .encode(
+                    x=alt.X("date_label:O", title=None, axis=alt.Axis(labelAngle=-35)),
+                    y=alt.Y("city:N", title=None, sort="ascending"),
+                    color=alt.Color(
+                        "average_pm25_ugm3:Q",
+                        title="PM2.5 (µg/m³)",
+                        scale=alt.Scale(scheme="yelloworangered"),
+                        legend=alt.Legend(orient="bottom"),
+                    ),
+                    tooltip=[
+                        alt.Tooltip("city:N", title="City"),
+                        alt.Tooltip("date_label:O", title="Date"),
+                        alt.Tooltip("average_pm25_ugm3:Q", title="PM2.5 (µg/m³)", format=".1f"),
+                        alt.Tooltip("measurement_hours:Q", title="Available hourly records", format=".0f"),
+                    ],
+                )
+                .properties(height=380)
+                .configure_view(strokeWidth=0)
+            )
+            st.altair_chart(heatmap, width="stretch")
+        st.caption(
+            "Daily means use available hourly readings, which may cover fewer than 24 hours. "
+            "Measurement dates are UTC; blank cells indicate missing daily values."
+        )
+
+with coverage_column:
+    with st.container(border=True):
+        st.subheader("Station coverage")
+        st.caption("Distinct OpenAQ stations returned for each queried city.")
+
+        # Count station IDs, not rows: repeated registry records must not inflate coverage.
+        coverage = stations.groupby("query_city", as_index=False).agg(
+            station_count=("station_id", "nunique")
+        )
+
+        if coverage.empty:
+            st.info("No station metadata is available in this snapshot.")
+        else:
+            coverage_chart = (
+                alt.Chart(coverage)
+                .mark_bar(color="#669bbc", cornerRadius=3)
+                .encode(
+                    x=alt.X("station_count:Q", title="Distinct stations", axis=alt.Axis(tickMinStep=1)),
+                    y=alt.Y("query_city:N", title=None, sort="-x"),
+                    tooltip=[
+                        alt.Tooltip("query_city:N", title="Query city"),
+                        alt.Tooltip("station_count:Q", title="Distinct stations", format=".0f"),
+                    ],
+                )
+                .properties(height=380)
+                .configure_view(strokeWidth=0)
+            )
+            st.altair_chart(coverage_chart, width="stretch")
+        st.caption(
+            "Coverage reflects the configured API searches, not a complete city inventory. "
+            "Station presence does not guarantee a recent measurement."
+        )
+
+
+with st.container(border=True):
+    st.subheader("PM2.5 alerts")
+    st.caption("Inspect all hourly readings in this snapshot above your selected threshold.")
+    threshold = st.slider("Alert threshold (µg/m³)", min_value=0, max_value=250, value=35)
+    alerts = (
+        air.loc[air["pm25_ugm3"].notna() & (air["pm25_ugm3"] > threshold)]
+        .sort_values("pm25_ugm3", ascending=False)
+        [["city", "pm25_ugm3", "pm25_category", "measured_at_utc"]]
+    )
+    if alerts.empty:
+        st.success(f"No available readings exceed {threshold} µg/m³ in this snapshot.")
+    else:
+        st.dataframe(
+            alerts,
+            width="stretch",
+            hide_index=True,
+            column_config={
+                "city": st.column_config.TextColumn("City"),
+                "pm25_ugm3": st.column_config.NumberColumn("PM2.5 (µg/m³)", format="%.1f"),
+                "pm25_category": st.column_config.TextColumn("PM2.5 band"),
+                "measured_at_utc": st.column_config.DatetimeColumn(
+                    "Measured at (UTC)", format="YYYY-MM-DD HH:mm"
+                ),
+            },
+        )
 
 st.caption(
-    f"Serving file: {LATEST_SNAPSHOT_PATH}. Station registry rows available: {len(stations)}. "
-    "PM2.5 categories are descriptive bands because this project has snapshots, not a regulatory 24-hour average."
+    "OpenWeather AQI: 1–5 · WAQI US EPA AQI: 0–500. "
+    "PM2.5 categories are descriptive bands, not a regulatory 24-hour AQI."
 )
