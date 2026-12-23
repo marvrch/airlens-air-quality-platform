@@ -1,4 +1,3 @@
-# dbt/airlens/models/schema.yml
 version: 2
 
 models:
@@ -45,9 +44,12 @@ models:
   - name: mart_city_air_quality
     description: >-
       Hourly air quality summaries grouped by city, source, AQI scale,
-      and measurement hour. Calculates mean AQI and PM2.5 concentration,
-      joins weather observations for the same city and hour, and assigns
-      descriptive PM2.5 concentration categories.
+      and measurement hour. Calculates mean AQI and concentrations of PM2.5,
+      PM10, ozone, and nitrogen dioxide. Enriches readings with city attributes
+      from the cities seed and weather observations for the same city and hour.
+      Includes descriptive PM2.5 categories and an hourly concentration
+      threshold flag; these do not constitute a regulatory 24-hour AQI
+      or a 24-hour guideline assessment.
     columns:
       - name: city_source_measurement_hour
         description: >-
@@ -63,18 +65,52 @@ models:
               arguments:
                 values: ['openweather-1-5', 'us-epa-0-500']
 
+      - name: country
+        description: Country code associated with the city in the cities seed.
+
+      - name: timezone
+        description: IANA time zone associated with the city in the cities seed.
+
+      - name: lat
+        description: City latitude from the cities seed, expressed in decimal degrees.
+
+      - name: lon
+        description: City longitude from the cities seed, expressed in decimal degrees.
+
+      - name: pm25_category
+        description: >-
+          Descriptive category assigned to the hourly mean PM2.5 concentration.
+          Returns not_available when the concentration is missing.
+
+      - name: within_who_24h_guideline
+        description: >-
+          True when the hourly mean PM2.5 concentration is at most 15 micrograms
+          per cubic meter, false when above, and null when unavailable.
+          Despite the column name, this compares an hourly value with a
+          threshold and does not evaluate a 24-hour average.
+
   - name: mart_city_daily
     description: >-
       Incremental daily summary of the hourly air quality mart, grouped by
-      city, source, AQI scale, and measurement date. Stores averages of hourly
-      AQI, PM2.5 concentration, and temperature, together with the number
-      of available hourly records.
+      city, source, AQI scale, and measurement date, retaining city country,
+      time zone, and coordinates. Stores unweighted averages of available
+      hourly AQI, PM2.5, PM10, ozone, nitrogen dioxide, and temperature values,
+      together with the number of hourly records. A daily record does not
+      necessarily contain observations for all 24 hours.
     columns:
       - name: city_source_date
         description: >-
           Composite identifier formed from the query city, API source,
           and measurement date.
         tests: [not_null, unique]
+
+      - name: measurement_date
+        description: Date obtained by casting the hourly measurement timestamp to DATE.
+
+      - name: measurement_hours
+        description: >-
+          Number of hourly records available for the city, source, AQI scale,
+          and measurement date. Individual metrics may have fewer non-null values.
 
   - name: mart_station_coverage
     description: >-
@@ -86,3 +122,61 @@ models:
       - name: city
         description: City used as the center of the OpenAQ location search.
         tests: [not_null, unique]
+
+      - name: station_count
+        description: Number of distinct station identifiers returned for the query city.
+
+      - name: reference_monitor_count
+        description: >-
+          Number of distinct stations with is_reference_monitor set to true.
+          This reflects the upstream OpenAQ isMonitor flag.
+
+      - name: provider_count
+        description: Number of distinct non-null provider names associated with the query city.
+
+      - name: geocoded_station_count
+        description: >-
+          Number of distinct stations with both latitude and longitude available.
+
+  - name: mart_stations
+    description: >-
+      OpenAQ station metadata associated with each query city and station
+      identifier. Includes station names, country codes, time zones, providers,
+      monitor flags, and geographic coordinates for station-level dashboard
+      queries. A station can appear under multiple query cities when their
+      search areas overlap.
+    columns:
+      - name: station_key
+        description: >-
+          Composite identifier formed from the query city and OpenAQ station
+          identifier. Requires one row per query city and station identifier.
+        tests: [not_null, unique]
+
+      - name: query_city
+        description: City used as the center of the OpenAQ location search.
+
+      - name: station_id
+        description: Station identifier returned by OpenAQ.
+
+      - name: station_name
+        description: Station name returned by OpenAQ.
+
+      - name: country_code
+        description: Country code associated with the station.
+
+      - name: station_timezone
+        description: IANA time zone associated with the station.
+
+      - name: provider
+        description: Name of the station's data provider.
+
+      - name: is_reference_monitor
+        description: >-
+          Monitor flag derived from OpenAQ isMonitor.
+          The field name does not independently establish reference-monitor certification.
+
+      - name: lat
+        description: Station latitude expressed in decimal degrees.
+
+      - name: lon
+        description: Station longitude expressed in decimal degrees.

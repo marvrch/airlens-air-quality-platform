@@ -1,21 +1,21 @@
-city,country,timezone
-Delhi,IN,Asia/Kolkata
-Mumbai,IN,Asia/Kolkata
-Bengaluru,IN,Asia/Kolkata
-Kolkata,IN,Asia/Kolkata
-Chennai,IN,Asia/Kolkata
-Hyderabad,IN,Asia/Kolkata
-Beijing,CN,Asia/Shanghai
-Shanghai,CN,Asia/Shanghai
-Tokyo,JP,Asia/Tokyo
-Jakarta,ID,Asia/Jakarta
-Bangkok,TH,Asia/Bangkok
-Dubai,AE,Asia/Dubai
-London,GB,Europe/London
-Paris,FR,Europe/Paris
-Berlin,DE,Europe/Berlin
-New York,US,America/New_York
-Los Angeles,US,America/Los_Angeles
-Mexico City,MX,America/Mexico_City
-Sao Paulo,BR,America/Sao_Paulo
-Lagos,NG,Africa/Lagos
+city,country,timezone,lat,lon
+Delhi,IN,Asia/Kolkata,28.6139,77.2090
+Mumbai,IN,Asia/Kolkata,19.0760,72.8777
+Bengaluru,IN,Asia/Kolkata,12.9716,77.5946
+Kolkata,IN,Asia/Kolkata,22.5726,88.3639
+Chennai,IN,Asia/Kolkata,13.0827,80.2707
+Hyderabad,IN,Asia/Kolkata,17.3850,78.4867
+Beijing,CN,Asia/Shanghai,39.9042,116.4074
+Shanghai,CN,Asia/Shanghai,31.2304,121.4737
+Tokyo,JP,Asia/Tokyo,35.6762,139.6503
+Jakarta,ID,Asia/Jakarta,-6.2088,106.8456
+Bangkok,TH,Asia/Bangkok,13.7563,100.5018
+Dubai,AE,Asia/Dubai,25.2048,55.2708
+London,GB,Europe/London,51.5074,-0.1278
+Paris,FR,Europe/Paris,48.8566,2.3522
+Berlin,DE,Europe/Berlin,52.5200,13.4050
+New York,US,America/New_York,40.7128,-74.0060
+Los Angeles,US,America/Los_Angeles,34.0522,-118.2437
+Mexico City,MX,America/Mexico_City,19.4326,-99.1332
+Sao Paulo,BR,America/Sao_Paulo,-23.5505,-46.6333
+Lagos,NG,Africa/Lagos,6.5244,3.3792

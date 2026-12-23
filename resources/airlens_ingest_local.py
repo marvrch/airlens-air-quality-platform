@@ -106,7 +106,8 @@ def fetch_openweather(run_id):
                 "lat" : lat,
                 "lon" : lon,
                 "appid" : OPENWEATHER_KEY
-            })    
+            },
+            delay=4)    
         weather = fetch_with_backoff(
             url="https://api.openweathermap.org/data/2.5/weather",
             params={
@@ -114,7 +115,8 @@ def fetch_openweather(run_id):
                 "lon" : lon,
                 "appid" : OPENWEATHER_KEY,
                 "units" : "metric"
-            })
+            },
+            delay=4)
         
         land(
             source="openweather",

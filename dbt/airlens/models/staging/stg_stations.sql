@@ -5,6 +5,7 @@ WITH source AS (
 )
 SELECT
     CAST(query_city AS STRING) AS query_city,
+    CAST(fetched_at_utc AS TIMESTAMP) AS fetched_at_utc,
     CAST(station_id AS BIGINT) AS station_id,
     CAST(station_name AS STRING) AS station_name,
     CAST(country_code AS STRING) AS country_code,
