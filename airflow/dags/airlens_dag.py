@@ -39,7 +39,7 @@ def ingest_apis() -> list[str]:
         "waqi": ingestion.fetch_waqi,
         "openaq": ingestion.fetch_openaq,
     }
-
+    
     counts = {}
     for source, fetch in fetchers.items():
         # Request exceptions can contain API keys in their URLs; log only the type/status.
@@ -52,7 +52,7 @@ def ingest_apis() -> list[str]:
             raise RuntimeError(f"{source}: {detail}") from None
 
     after = set(ingestion.LOCAL_LANDING.rglob("*.json"))
-    # Keep the selection rule: newly created paths, not the latest date folder.
+    # Keep the tutorial's selection rule: newly created paths, not the latest date folder.
     files = [
         path.relative_to(ingestion.LOCAL_LANDING).as_posix()
         for path in sorted(after - before)
