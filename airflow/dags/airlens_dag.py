@@ -156,7 +156,7 @@ with DAG(
     description="API ingestion, Volume upload, Bronze/Silver, dbt, and Gold export",
     default_args=DEFAULT_ARGS,
     start_date=datetime(2026, 12, 1, tzinfo=timezone.utc),
-    schedule="0 2 * * *",  # 02:00 UTC, equivalent to 10:00 WITA.
+    schedule="0 2 * * *",  # 02:00 UTC.
     catchup=False,
     is_paused_upon_creation=True,
     max_active_runs=1,
