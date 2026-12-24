@@ -1,5 +1,12 @@
 """AirLens local ingestion: fetch 3 air quality APIs, land JSON, upload to the lakehouse."""
 
+from __future__ import annotations
+
+from collections.abc import Iterable, Mapping
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    from databricks.sdk import WorkspaceClient
 
 import argparse
 import json
@@ -49,8 +56,18 @@ CITIES = [
 ]
 
 
-def fetch_with_backoff(url, params=None, headers=None, max_retries=4, delay=2):
-    """GET with exponential backoff on 429/5xx. 401/403 fail fast: retrying will not fix auth."""
+def fetch_with_backoff(
+        url: str, 
+        params:Mapping[str, str | int | float] | None = None, 
+        headers: Mapping[str, str] | None = None, 
+        max_retries: int = 4, 
+        delay: float= 2 
+    ):
+    """Fetch JSON with exponential backoff for network errors, HTTP 429, and 5xx.
+
+    Other HTTP errors fail immediately. max_retries counts total attempts,
+    including the first request.
+    """
     for attempt in range(1, max_retries+1):
         try:
             resp = requests.get(url=url, params=params, headers=headers, timeout=30)
@@ -74,8 +91,12 @@ def fetch_with_backoff(url, params=None, headers=None, max_retries=4, delay=2):
     raise RuntimeError(f"gave up after {max_retries} retries: {url}") from None
 
 
-def land(source, city, payload, run_id):
-    """Write one raw JSON file locally, mirroring the Volume layout."""
+def land(source: str, city: str, payload: dict[str, Any], run_id: str) -> Path:
+    """Save an API response with its run, source, city, and UTC fetch timestamp.
+
+    Return the JSON path relative to LOCAL_LANDING, using the
+    source/YYYY-MM-DD directory layout.
+    """
     now = datetime.now(timezone.utc)
 
     data = {
@@ -95,7 +116,11 @@ def land(source, city, payload, run_id):
     return rel
 
 
-def fetch_openweather(run_id):
+def fetch_openweather(run_id: str) -> int:
+    """Fetch pollution and weather for each city into one JSON envelope.
+
+    Return the number of cities processed.
+    """
     n = 0
     for city, country, lat, lon in CITIES:
         pollution = fetch_with_backoff(
@@ -131,7 +156,12 @@ def fetch_openweather(run_id):
     return n
 
 
-def fetch_waqi(run_id):
+def fetch_waqi(run_id: str) -> int:
+    """Land WAQI responses and return the number of cities processed.
+
+    Preserve API-level error envelopes in raw storage; Silver filters
+    unsuccessful responses.
+    """
     n = 0
     for city, country, lat, lon in CITIES:
         data = fetch_with_backoff(
@@ -152,7 +182,12 @@ def fetch_waqi(run_id):
     return n
 
 
-def fetch_openaq(run_id):
+def fetch_openaq(run_id: str) -> int:
+    """Land up to five OpenAQ locations within 25 km of each query city.
+
+    Return the number of cities processed. This endpoint supplies station
+    metadata rather than pollutant measurements.
+    """
     n = 0
     headers={"X-API-Key" : OPENAQ_KEY}
 
@@ -176,11 +211,15 @@ def fetch_openaq(run_id):
         time.sleep(1)
     return n
 
-def upload_landing(files=None, client=None) -> int:
-    """Upload selected relative paths, or all landing JSON files when omitted.
 
-    Pass a client for unattended Airflow execution. Manual use retains the
-    existing interactive browser login when no client is supplied.
+def upload_landing(
+    files: Iterable[str] | None = None,
+    client: WorkspaceClient | None = None,
+    ) -> int:
+    """Upload relative landing paths to the Volume and return the file count.
+
+    files=None uploads all local JSON files. Supply a client for unattended
+    Airflow execution; omitting it uses interactive browser authentication.
     """
     if client is None:
         from databricks.sdk import WorkspaceClient

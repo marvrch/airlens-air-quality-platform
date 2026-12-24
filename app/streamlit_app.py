@@ -27,21 +27,30 @@ LATEST_SNAPSHOT_PATH = get_latest_snapshot_path()
 
 
 @st.cache_data
-def load_data(latest_snapshot_path) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
-    air = read_data(latest_snapshot_path, file_name="mart_city_air_quality.parquet")
-    air.sort_values(by=["measured_at_utc"])
+def load_data(
+    latest_snapshot_path: Path,
+) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
+    """Load air quality, daily summaries, and station metadata from one snapshot.
 
-    daily = read_data(latest_snapshot_path, file_name="mart_city_daily.parquet")
-    daily.sort_values(by=["measurement_date"])
+    Return the three DataFrames sorted for display. Streamlit caches the
+    result for the supplied snapshot path.
+    """
+    air = read_data(latest_snapshot_path, "mart_city_air_quality.parquet")
+    daily = read_data(latest_snapshot_path, "mart_city_daily.parquet")
+    stations = read_data(latest_snapshot_path, "mart_stations.parquet")
 
-    stations = read_data(latest_snapshot_path, file_name="mart_stations.parquet")
-    stations.sort_values(by=["query_city", "station_name"])
+    air = air.sort_values("measured_at_utc")
+    daily = daily.sort_values("measurement_date")
+    stations = stations.sort_values(["query_city", "station_name"])
 
     return air, daily, stations
 
 
 def aqi_color(value: float, scale: str) -> list[int]:
-    """Return a map color without comparing values across AQI scales."""
+    """Map an AQI reading to its scale's RGBA color.
+
+    Use gray for missing readings. The fourth channel controls opacity.
+    """
     if pd.isna(value):
         return [110, 110, 110, 180]
     if scale == "openweather-1-5":

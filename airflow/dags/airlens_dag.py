@@ -1,4 +1,11 @@
 """Run API ingestion, lakehouse processing, dbt, and Gold export in order."""
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from airflow.sdk import TaskInstance
+    from databricks.sdk import WorkspaceClient
 
 import os
 import subprocess
@@ -16,8 +23,11 @@ DBT_PROJECT_DIR = AIRFLOW_HOME / "dbt" / "airlens"
 EXPORT_GOLD_SCRIPT = AIRFLOW_HOME / "serving" / "export_gold.py"
 
 
-def get_databricks_client():
-    """Create a client using the credentials injected into the worker environment."""
+def get_databricks_client() -> WorkspaceClient:
+    """Create a token-authenticated client from the worker's environment.
+
+    Read credentials during task execution rather than DAG parsing.
+    """
     from databricks.sdk import WorkspaceClient
 
     return WorkspaceClient(
@@ -27,8 +37,11 @@ def get_databricks_client():
 
 
 def ingest_apis() -> list[str]:
-    """Reuse the existing fetchers and return only this attempt's new files."""
-    # Import inside the task, so DAG parsing does not run ingestion module setup.
+    """Run the API fetchers and return this attempt's new JSON paths.
+
+    Paths are relative to LOCAL_LANDING. PythonOperator stores the returned
+    list in XCom for the upload task.
+    """
     import requests
     from resources import airlens_ingest_local as ingestion
 
@@ -61,8 +74,12 @@ def ingest_apis() -> list[str]:
     return files
 
 
-def upload_to_volume(ti) -> int:
-    """Upload the files returned by the ingestion task."""
+def upload_to_volume(ti: TaskInstance) -> int:
+    """Upload the landing paths received from ingest_apis through XCom.
+
+    Airflow injects ti at runtime. Return the upload count and fail when
+    the upstream task supplied no files.
+    """
     from resources.airlens_ingest_local import upload_landing
 
     # PythonOperator automatically stores a function's return value in XCom.
@@ -74,7 +91,11 @@ def upload_to_volume(ti) -> int:
 
 
 def run_bronze_silver() -> int:
-    """Wait for Databricks processing and fail the task unless the job succeeded."""
+    """Trigger the Databricks Bronze/Silver job and wait up to 30 minutes.
+
+    Return its run ID after verifying SUCCESS. Raise when the job fails,
+    is cancelled, or returns no run ID.
+    """
     from databricks.sdk.service.jobs import RunResultState
 
     client = get_databricks_client()
@@ -98,7 +119,10 @@ def run_bronze_silver() -> int:
 
 
 def run_dbt_build() -> None:
-    """Build dbt models and run their tests."""
+    """Build the local dbt project's seeds, models, and data tests.
+
+    A nonzero process exit fails the Airflow task through check=True.
+    """
     subprocess.run(
         ["dbt", "build"],
         cwd=DBT_PROJECT_DIR,
@@ -107,7 +131,11 @@ def run_dbt_build() -> None:
 
 
 def export_gold() -> None:
-    """Run the existing exporter after dbt succeeds."""
+    """Run the Gold exporter with the worker's Python interpreter.
+
+    The script writes Parquet snapshots and removes expired snapshot folders.
+    A nonzero process exit fails the Airflow task.
+    """
     subprocess.run(
         [sys.executable, str(EXPORT_GOLD_SCRIPT)],
         check=True,
@@ -121,6 +149,7 @@ DEFAULT_ARGS = {
     "retry_exponential_backoff": True,
     "max_retry_delay": timedelta(minutes=20),
 }
+
 
 with DAG(
     dag_id="airlens_daily_pipeline",

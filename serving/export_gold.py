@@ -1,3 +1,10 @@
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from databricks.sql.client import Cursor
+
 from databricks import sql
 import os
 from dotenv import load_dotenv
@@ -21,18 +28,21 @@ GOLD_LAYER_CATALOG_SCHEMA = "airlens.analytics"
 LOCAL_GOLD_LANDING = Path(__file__).parent / "snapshots"
 
 
-def list_mart_tables(cursor) -> list[str]:
-    """Return names of mart_* tables in the configured Gold schema."""
+def list_mart_tables(cursor: Cursor) -> list[str]:
+    """Return mart_* relation names from the configured Gold catalog and schema."""
     cursor.execute(f"SHOW TABLES FROM {GOLD_LAYER_CATALOG_SCHEMA} LIKE ?",
                 parameters=['mart_*'])
     return [row.tableName for row in cursor.fetchall()]
     
 
-def export_table_to_parquet(cursor, table_name) -> tuple[str, Path, int]:
-    """Export one Gold table to Parquet in batches of 10,000 rows.
+def export_table_to_parquet(
+    cursor: Cursor,
+    table_name: str,
+) -> tuple[str, Path, int]:
+    """Write one Gold table to today's UTC snapshot in batches of 10,000 rows.
 
-    Returns:
-        Tuple containing the table name, output path, and total rows written.
+    Return the table name, Parquet path, and total rows written.
+    An existing file for the same table and date is overwritten.
     """
     day = datetime.now(timezone.utc).strftime("%Y-%m-%d")
     file_path = LOCAL_GOLD_LANDING / day / f"{table_name}.parquet"
@@ -53,10 +63,11 @@ def export_table_to_parquet(cursor, table_name) -> tuple[str, Path, int]:
     return table_name, file_path, total_rows    
 
 
-def fetch_gold_layer():
-    """Export all Gold mart tables using one Databricks connection.
+def fetch_gold_layer() -> None:
+    """Export all Gold marts using one Databricks connection.
 
-    Connection, query, and file errors propagate to the caller.
+    Let connection, query, and file errors propagate so Airflow can fail
+    and retry the task.
     """
     with sql.connect(server_hostname=DATABRICKS_HOST,
                     http_path=GOLD_DATABRICKS_HTTP_PATH,
@@ -74,7 +85,11 @@ def fetch_gold_layer():
 
 
 def delete_old_snapshots(keep_days: int = 14) -> None:
-    """Keep today's UTC snapshot and the previous 13 days."""
+    """Remove snapshot folders older than the configured UTC retention window.
+
+    Keep today and the previous keep_days - 1 dates. Ignore symlinks and
+    folders whose names do not match YYYY-MM-DD.
+    """
     if keep_days < 1:
         raise ValueError("keep_days must be at least 1")
 
