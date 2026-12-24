@@ -123,7 +123,7 @@ The daily model uses an incremental merge and reprocesses the newest loaded date
 
 The project includes uniqueness, null, and accepted-value tests, plus SQL checks for source/scale consistency and the configured PM2.5 range.
 
-![dbt model lineage](diagrams/dbt-lineage.png)
+![dbt model lineage](images/dbt-lineage.png)
 
 ### 5. Export Gold tables to Parquet
 
@@ -151,7 +151,7 @@ The [Airflow DAG](airflow/dags/airlens_dag.py) runs five tasks in order:
 | `run_dbt_build` | Build the dbt project and execute its tests |
 | `export_gold` | Publish Parquet extracts and remove expired snapshot folders |
 
-![Airflow task graph](diagrams/airflow-dags.png)
+![Airflow task graph](images/airflow-dags.png)
 
 The schedule is **02:00 UTC**. Tasks use retries with exponential backoff and execution timeouts. One active DAG run prevents overlapping pipeline runs, and a failed dbt build blocks the export task.
 
@@ -170,14 +170,14 @@ uv run python -m streamlit run app/streamlit_app.py
 
 The app reads the latest available export. Clear Streamlit's cache or restart the app after replacing files within the same date folder.
 
-![AirLens dashboard overview](diagrams/streamlit-dashboard-1.png)
+![AirLens dashboard overview](images/streamlit-dashboard-1.png)
 
 <details>
 <summary>More dashboard views</summary>
 
-![AirLens dashboard view 2](diagrams/streamlit-dashboard-2.png)
+![AirLens dashboard view 2](images/streamlit-dashboard-2.png)
 
-![AirLens dashboard view 3](diagrams/streamlit-dashboard-3.png)
+![AirLens dashboard view 3](images/streamlit-dashboard-3.png)
 
 </details>
 
