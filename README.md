@@ -6,79 +6,80 @@ AirLens is a scheduled data pipeline for air quality, weather, and monitoring-st
 
 ```mermaid
 flowchart TB
-    subgraph REFRESH["Apache Airflow | Scheduled data refresh"]
+    subgraph APIS["External API providers"]
         direction LR
-
-        subgraph SOURCES["Data sources"]
-            direction TB
-            OW["OpenWeather"]
-            WQ["WAQI"]
-            OA["OpenAQ"]
-        end
-
-        subgraph INGEST["Local ingestion"]
-            direction TB
-            PY["Python fetchers"]
-            RAW[("Raw JSON envelopes")]
-            PY --> RAW
-        end
-
-        subgraph LAKE["Databricks lakehouse"]
-            direction TB
-            VOL[("Unity Catalog Volume")]
-            BR["Bronze | Auto Loader"]
-            SI["Silver | Harmonized tables"]
-            GO["Gold | dbt marts"]
-            VOL --> BR --> SI
-            SI -->|"dbt build"| GO
-        end
-
-        subgraph EXPORT["Gold export"]
-            direction TB
-            EX["SQL Connector + Arrow"]
-        end
-
-        SOURCES --> INGEST
-        INGEST -->|"Upload JSON"| LAKE
-        LAKE -->|"Query mart_* tables"| EXPORT
+        OW("OpenWeather")
+        WQ("WAQI")
+        OA("OpenAQ")
     end
 
-    subgraph SERVING["Local analytics"]
+    subgraph DOCKER["Docker container | Apache Airflow standalone"]
+        direction TB
+        AF("Scheduler + task execution")
+        ING("Python ingestion + upload")
+        DBT("dbt CLI")
+        EX("Gold exporter")
+
+        AF -.-> ING
+        AF -.-> DBT
+        AF -.-> EX
+    end
+
+    RAW[("Host: resources/landing")]
+
+    subgraph CLOUD["Databricks workspace"]
+        direction TB
+        VOL[("Unity Catalog Volume")]
+        BR("Bronze | Auto Loader")
+        SI("Silver | Harmonized tables")
+        GO("Gold | dbt marts")
+
+        VOL --> BR --> SI --> GO
+    end
+
+    PQ[("Host: serving/snapshots")]
+
+    subgraph SERVING["Host application"]
         direction LR
-        PQ[("Parquet snapshots")]
-        DU["DuckDB"]
-        ST["Streamlit dashboard"]
-        PQ -->|"read_parquet"| DU
+        DU("DuckDB")
+        ST("Streamlit dashboard")
         DU -->|"DataFrames"| ST
     end
 
-    REFRESH -->|"Exported Gold snapshots"| SERVING
+    APIS --> ING
+    ING -->|"Bind mount"| RAW
+    RAW -->|"Upload JSON"| VOL
+    AF -.->|"Run notebook job"| BR
+    DBT -.->|"Execute SQL + tests"| GO
+    GO -->|"SQL Connector + Arrow"| EX
+    EX -->|"Bind mount: write Parquet"| PQ
+    PQ -->|"read_parquet"| DU
 
-    classDef api fill:#eff6ff,stroke:#93b5d1,color:#16324f
-    classDef process fill:#f0fdfa,stroke:#61a89d,color:#153e39
-    classDef storage fill:#f8fafc,stroke:#94a3b8,color:#1e293b
-    classDef bronze fill:#fff2e7,stroke:#c58b56,color:#70451f
-    classDef silver fill:#f1f5f9,stroke:#94a3b8,color:#334155
-    classDef gold fill:#fff8d6,stroke:#c3a441,color:#6b5210
-    classDef app fill:#f5f3ff,stroke:#a897cf,color:#473870
+    classDef api fill:#182b44,stroke:#5594cb,color:#e6edf3
+    classDef runtime fill:#153d48,stroke:#56d4dd,color:#e6edf3
+    classDef storage fill:#1b2230,stroke:#8b949e,color:#e6edf3
+    classDef bronze fill:#3a271b,stroke:#c99765,color:#f2d4b5
+    classDef silver fill:#25303c,stroke:#9ba9ba,color:#e6edf3
+    classDef gold fill:#3f3217,stroke:#d4b04c,color:#f6e3a3
+    classDef app fill:#382955,stroke:#bc8cff,color:#e6edf3
 
     class OW,WQ,OA api
-    class PY,EX process
+    class AF,ING,DBT,EX runtime
     class RAW,VOL,PQ storage
     class BR bronze
     class SI silver
     class GO gold
     class DU,ST app
 
-    style REFRESH fill:#f8fafc,stroke:#94a3b8,color:#334155
-    style SOURCES fill:#ffffff,stroke:#cbd5e1,color:#334155
-    style INGEST fill:#ffffff,stroke:#cbd5e1,color:#334155
-    style LAKE fill:#ffffff,stroke:#cbd5e1,color:#334155
-    style EXPORT fill:#ffffff,stroke:#cbd5e1,color:#334155
-    style SERVING fill:#faf9ff,stroke:#b5a7d0,color:#473870
+    style APIS fill:#161b22,stroke:#484f58,color:#e6edf3,rx:14px,ry:14px
+    style DOCKER fill:#102b3f,stroke:#58a6ff,stroke-width:2px,color:#e6edf3,rx:14px,ry:14px
+    style CLOUD fill:#302719,stroke:#d29922,color:#e6edf3,rx:14px,ry:14px
+    style SERVING fill:#251b38,stroke:#bc8cff,color:#e6edf3,rx:14px,ry:14px
+
+    linkStyle default stroke:#8b949e,stroke-width:1.5px
 ```
 
-The Gold exporter writes Parquet snapshots before DuckDB reads them. Airflow coordinates the refresh inside the upper boundary; Streamlit runs as a separate application.
+Solid arrows show data movement; dashed arrows show task control or remote SQL execution. The Docker boundary contains Airflow, Python ingestion, the dbt CLI, and the Gold exporter. Databricks executes the lakehouse processing remotely, while DuckDB and Streamlit run on the host. Bind mounts share the landing JSON and exported Parquet folders between the container and host.
 
 ## Data pipeline
 
@@ -157,6 +158,8 @@ The schedule is **02:00 UTC**. Tasks use retries with exponential backoff and ex
 
 The included Docker Compose configuration runs Airflow standalone for local use. Scheduled execution requires the host and Docker engine to remain running.
 
+The [Dockerfile](airflow/Dockerfile) packages the task dependencies, including the Databricks SDK, SQL Connector with Arrow, API clients, and dbt CLI. [Docker Compose](airflow/docker-compose.yml) loads configuration from `.env`, bind-mounts project code and data, mounts dbt profiles as read-only, and persists Airflow state in the `airflow_data` named volume.
+
 
 ## Dashboard
 
@@ -187,6 +190,7 @@ The app reads the latest available export. Clear Streamlit's cache or restart th
 - **Traceable input:** raw envelopes retain collection metadata so parsing changes can be checked against the responses that originally arrived.
 - **One transformation layer:** Databricks and dbt prepare the analytical results; DuckDB serves their exports without maintaining a second set of transformation rules.
 - **Coordinated refresh:** the DAG connects ingestion, notebook processing, tested models, and export, with task logs showing where a run stopped.
+- **Containerized orchestration:** a custom Docker image supplies workflow dependencies; Compose manages environment configuration, shared project folders, and persistent Airflow state.
 
 The data consists of periodic observations. Hourly buckets do not imply hourly collection, daily means may cover fewer than 24 hours, and PM2.5 categories describe the available concentrations rather than a regulatory 24-hour AQI. OpenAQ coverage reflects the configured searches of up to five locations within 25 km of each city.
 
@@ -253,4 +257,5 @@ Airflow is available at `http://localhost:8081`. Bind mounts let the container u
 | Development | uv, Git, GitHub, WSL |
 
 Based on the [Data Vidhya AirLens project](https://github.com/darshilparmar/DataVidhya-Data-Engineering-Course-Resources), adapted to use local dbt execution and serve exported Gold marts through DuckDB.
+
 
