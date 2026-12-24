@@ -244,7 +244,7 @@ Airflow is available at `http://localhost:8081`. Bind mounts let the container u
 | Area | Tools |
 | --- | --- |
 | API collection | Python, Requests, python-dotenv |
-| Lakehouse | Databricks Free Edition, Apache Spark, Delta Lake, Unity Catalog |
+| Lakehouse | Databricks Community Edition, Apache Spark, Delta Lake, Unity Catalog |
 | Transformation and tests | dbt, SQL |
 | Orchestration | Apache Airflow, Databricks SDK, Docker Compose |
 | Gold export | Databricks SQL Connector, PyArrow, Parquet |
