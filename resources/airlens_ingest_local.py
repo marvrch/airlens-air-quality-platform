@@ -6,9 +6,7 @@ import json
 import os
 import sys
 import time
-import time
 import uuid
-import logging
 from datetime import datetime, timezone
 from pathlib import Path
 from dotenv import load_dotenv
@@ -178,26 +176,41 @@ def fetch_openaq(run_id):
         time.sleep(1)
     return n
 
-def upload_landing():
-    """Push every local landing file into the Unity Catalog Volume."""
-    from databricks.sdk import WorkspaceClient
+def upload_landing(files=None, client=None) -> int:
+    """Upload selected relative paths, or all landing JSON files when omitted.
 
-    w = WorkspaceClient(
-        host=DATABRICKS_HOST,
-        auth_type="external-browser"
-    )
+    Pass a client for unattended Airflow execution. Manual use retains the
+    existing interactive browser login when no client is supplied.
+    """
+    if client is None:
+        from databricks.sdk import WorkspaceClient
+
+        client = WorkspaceClient(
+            host=DATABRICKS_HOST,
+            auth_type="external-browser",
+        )
+
+    if files is None:
+        files = [
+            path.relative_to(LOCAL_LANDING).as_posix()
+            for path in sorted(LOCAL_LANDING.rglob("*.json"))
+        ]
+
     uploaded = 0
-
-    for path in sorted(LOCAL_LANDING.rglob("*.json")):
-        rel = path.relative_to(LOCAL_LANDING)
-        target = f"{VOLUME_ROOT}/{rel}"
-
-        with open(path, "rb") as f:
-            w.files.upload(file_path=target, contents=f, overwrite=True)
+    for relative in files:
+        path = LOCAL_LANDING / relative
+        target = f"{VOLUME_ROOT}/{relative}"
+        with path.open("rb") as handle:
+            client.files.upload(
+                file_path=target,
+                contents=handle,
+                overwrite=True,
+            )
         uploaded += 1
         if uploaded % 10 == 0:
             print(f"uploaded {uploaded} files...")
-        
+
+    print(f"Uploaded {uploaded} files to {VOLUME_ROOT}")
     return uploaded
 
 
@@ -238,3 +251,4 @@ if __name__ == "__main__":
     else:
         total = upload_landing()
         print(f"run {run_id} complete: {total} files uploaded to {VOLUME_ROOT}")
+

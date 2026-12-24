@@ -3,8 +3,10 @@ import os
 from dotenv import load_dotenv
 from pathlib import Path
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
 import pyarrow.parquet as pq
+import shutil
+
 
 
 load_dotenv()
@@ -71,6 +73,32 @@ def fetch_gold_layer():
                 print(f"Exporting gold layer {table_name} complete: {total_rows} rows downloaded to {rel}")
 
 
+def delete_old_snapshots(keep_days: int = 14) -> None:
+    """Keep today's UTC snapshot and the previous 13 days."""
+    if keep_days < 1:
+        raise ValueError("keep_days must be at least 1")
+
+    today = datetime.now(timezone.utc).date()
+    cutoff = today - timedelta(days=keep_days - 1)
+
+    for folder in LOCAL_GOLD_LANDING.glob("*"):
+        if not folder.is_dir() or folder.is_symlink():
+            continue
+
+        try:
+            snapshot_date = datetime.strptime(folder.name, "%Y-%m-%d").date()
+        except ValueError:
+            continue
+
+        if folder.name != snapshot_date.isoformat():
+            continue
+
+        if snapshot_date < cutoff:
+            shutil.rmtree(folder)
+            print(f"Deleted old snapshot: {folder.name}")
+
+
 if __name__ == "__main__":
     fetch_gold_layer()
+    delete_old_snapshots(keep_days=14)
 

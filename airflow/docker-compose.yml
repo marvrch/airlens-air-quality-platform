@@ -1,0 +1,30 @@
+name: airlens-airflow
+
+services:
+    airflow:
+        build: 
+            context: .
+        command: standalone
+        restart: unless-stopped
+        ports: 
+            - "8081:8080"
+        env_file:
+            - ../.env
+        environment:
+            AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+            AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION: "true"
+            # Ordinary imports such as resources.airlens_ingest_local use this root.
+            PYTHONPATH: /opt/airflow
+            DBT_PROFILES_DIR: /opt/airflow/.dbt
+        volumes:
+            - airflow_data:/opt/airflow
+            - ./dags:/opt/airflow/dags
+            - ../resources:/opt/airflow/resources
+            - ../serving:/opt/airflow/serving
+            - ../dbt:/opt/airflow/dbt
+            # Compose expands HOME on the WSL host, not inside the container.
+            # Adjust the left-hand path if profiles.yml is stored elsewhere.
+            - "${HOME}/.dbt:/opt/airflow/.dbt:ro"
+
+volumes:
+    airflow_data:
